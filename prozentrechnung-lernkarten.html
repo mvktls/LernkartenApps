@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lernkarten Prozentrechnung</title>
+<style>
+  :root{
+    --bg:#f4f1ea; --ink:#1f2a37; --muted:#6b7280;
+    --p:#2563eb; --w:#059669; --g:#d97706;
+    --ok:#16a34a; --bad:#dc2626; --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:24px 16px 8px;text-align:center}
+  h1{margin:0 0 6px;font-size:1.7rem}
+  .sub{color:var(--muted);margin:0}
+  .formeln{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:16px 0 4px}
+  .formeln span{background:#fff;border-radius:999px;padding:6px 12px;font-size:.9rem;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center;padding:12px 16px}
+  .filter{border:2px solid var(--ink);background:transparent;padding:6px 14px;border-radius:999px;font-weight:600;cursor:pointer;font-size:.9rem;color:var(--ink)}
+  .filter.active{background:var(--ink);color:#fff}
+  .score{font-weight:700;margin-left:8px}
+  .neu{border:none;background:var(--ink);color:#fff;padding:7px 14px;border-radius:999px;font-weight:700;cursor:pointer;font-size:.9rem}
+  .reset{border:none;background:none;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:.9rem}
+  main{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:20px;padding:12px 20px 40px;max-width:1200px;margin:0 auto}
+  .card{perspective:1200px;height:330px}
+  .inner{position:relative;width:100%;height:100%;transition:transform .7s cubic-bezier(.3,.7,.3,1);transform-style:preserve-3d}
+  .card.flipped .inner{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border-radius:18px;padding:18px;display:flex;flex-direction:column;box-shadow:0 6px 18px rgba(0,0,0,.09);border-top:8px solid var(--c)}
+  .back{transform:rotateY(180deg)}
+  .tag{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--c);display:flex;justify-content:space-between}
+  .num{color:var(--muted)}
+  .frage{font-size:1.05rem;line-height:1.45;margin:12px 0;flex:1}
+  .frage b{white-space:nowrap}
+  .eingabe{display:flex;gap:8px;align-items:center}
+  .eingabe input{flex:1;min-width:0;font-size:1.1rem;padding:10px 12px;border:2px solid #d1d5db;border-radius:10px;outline:none}
+  .eingabe input:focus{border-color:var(--c)}
+  .einheit{font-weight:700;color:var(--muted)}
+  .btn{margin-top:10px;width:100%;background:var(--c);color:#fff;border:none;border-radius:10px;padding:11px;font-size:1rem;font-weight:700;cursor:pointer}
+  .btn.ghost{background:transparent;color:var(--c);border:2px solid var(--c)}
+  .hinweis{font-size:.8rem;color:var(--bad);height:1em;margin-top:6px}
+  .shake{animation:shake .35s}
+  @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+  .ergebnis{font-size:1.4rem;font-weight:800;margin:10px 0 4px}
+  .ergebnis.ok{color:var(--ok)} .ergebnis.bad{color:var(--bad)}
+  .deine{color:var(--muted);font-size:.9rem;margin-bottom:8px}
+  .loesung{background:#f9fafb;border-radius:10px;padding:10px 12px;font-size:.95rem;line-height:1.6;flex:1}
+  .loesung .f{color:var(--muted);font-size:.85rem}
+  .loesung .r{font-weight:700}
+  .typ-p{--c:var(--p)} .typ-w{--c:var(--w)} .typ-g{--c:var(--g)}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lernkarten Prozentrechnung</h1>
+  <p class="sub">Gib deine Lösung ein. Die Karte dreht sich danach um und zeigt dir den Rechenweg.</p>
+  <div class="formeln">
+    <span><b>p</b> = W : G · 100</span>
+    <span><b>W</b> = G · p : 100</span>
+    <span><b>G</b> = W · 100 : p</span>
+  </div>
+</header>
+
+<div class="bar">
+  <button class="filter active" data-f="alle">Alle</button>
+  <button class="filter" data-f="p">Prozentsatz</button>
+  <button class="filter" data-f="w">Prozentwert</button>
+  <button class="filter" data-f="g">Grundwert</button>
+  <span class="score" id="score">0 / 0 richtig</span>
+  <button class="neu" id="neu">🎲 Neue Zahlen</button>
+  <button class="reset" id="reset">Alle zurücksetzen</button>
+</div>
+
+<main id="karten"></main>
+
+<script>
+/* Vorlagen: G = Grundwert, W = Prozentwert, p = Prozentsatz.
+   min/max = Bereich für den Grundwert, ps = mögliche Prozentsätze.
+   Die Zahlen werden so gewählt, dass alle Ergebnisse ganze Zahlen sind. */
+const vorlagen = [
+  // Prozentsatz gesucht
+  {t:"p", e:"%", min:60,  max:200, ps:[10,15,20,25,30,40,50],
+   q:x=>`Von <b>${x.G} Schülern</b> fahren <b>${x.W}</b> mit dem Bus. Wie viel Prozent sind das?`},
+  {t:"p", e:"%", min:20,  max:100, ps:[20,25,30,40,50,60,75],
+   q:x=>`Ein Basketballspieler trifft <b>${x.W}</b> von <b>${x.G}</b> Würfen. Wie hoch ist seine Trefferquote in Prozent?`},
+  {t:"p", e:"%", min:100, max:500, ps:[5,10,15,20,25,30],
+   q:x=>`Lena bekommt <b>${x.G} €</b> und spart davon <b>${x.W} €</b>. Wie viel Prozent spart sie?`},
+  {t:"p", e:"%", min:40,  max:120, ps:[50,60,70,75,80,90],
+   q:x=>`Tim erreicht im Test <b>${x.W}</b> von <b>${x.G}</b> Punkten. Wie viel Prozent der Punkte hat er?`},
+  {t:"p", e:"%", min:80,  max:300, ps:[2,4,5,8,10],
+   q:x=>`Von <b>${x.G} Äpfeln</b> sind <b>${x.W}</b> faul. Wie viel Prozent der Äpfel sind faul?`},
+  // Prozentwert gesucht
+  {t:"w", e:"€", min:100, max:900, ps:[10,15,20,25,30],
+   q:x=>`Ein Fahrrad kostet <b>${x.G} €</b>. Es gibt <b>${x.p} %</b> Rabatt. Wie viel Euro spart man?`},
+  {t:"w", e:"€", min:20,  max:120, ps:[10,15,20,25,30,40],
+   q:x=>`Ein Hemd kostet <b>${x.G} €</b> und wird um <b>${x.p} %</b> reduziert. Um wie viel Euro wird es günstiger?`},
+  {t:"w", e:"",  min:200, max:1000, ps:[15,20,25,30,35,40,45],
+   q:x=>`Eine Schule hat <b>${x.G} Schüler</b>. <b>${x.p} %</b> kommen mit dem Rad. Wie viele Schüler sind das?`},
+  {t:"w", e:"g", min:250, max:1000, ps:[4,5,6,8,10,12],
+   q:x=>`Eine Packung Müsli wiegt <b>${x.G} g</b>. <b>${x.p} %</b> davon sind Zucker. Wie viel Gramm Zucker sind das?`},
+  {t:"w", e:"",  min:50,  max:400, ps:[4,5,8,10,12,15,20],
+   q:x=>`Bei einer Tombola gibt es <b>${x.G} Lose</b>. <b>${x.p} %</b> davon sind Gewinne. Wie viele Gewinnlose gibt es?`},
+  // Grundwert gesucht
+  {t:"g", e:"€", min:40,  max:300, ps:[10,20,25,30,40,50],
+   q:x=>`Im Sale spart Mia <b>${x.W} €</b>. Das sind <b>${x.p} %</b> des ursprünglichen Preises. Wie teuer war die Jacke vorher?`},
+  {t:"g", e:"",  min:40,  max:200, ps:[10,20,25,30,40],
+   q:x=>`<b>${x.W} Kinder</b> einer Jahrgangsstufe spielen Fußball. Das sind <b>${x.p} %</b>. Wie viele Kinder hat die Jahrgangsstufe?`},
+  {t:"g", e:"l", min:40,  max:100, ps:[20,25,40,50,60,75],
+   q:x=>`Ein Tank ist zu <b>${x.p} %</b> gefüllt, das sind <b>${x.W} Liter</b>. Wie viele Liter passen in den vollen Tank?`},
+  {t:"g", e:"€", min:100, max:2000, ps:[1,2,3,4,5],
+   q:x=>`Bei <b>${x.p} %</b> Zinsen bekommt Ben <b>${x.W} €</b> Zinsen im Jahr. Wie hoch ist sein Guthaben?`},
+  {t:"g", e:"Seiten", min:100, max:500, ps:[20,25,40,50,60,75,80],
+   q:x=>`Tom hat <b>${x.p} %</b> seines Buches gelesen, das sind <b>${x.W} Seiten</b>. Wie viele Seiten hat das Buch?`}
+];
+
+const ggt = (a,b) => b ? ggt(b, a % b) : a;
+const zufall = arr => arr[Math.floor(Math.random() * arr.length)];
+
+function erzeuge(v){
+  for(let versuch = 0; versuch < 50; versuch++){
+    const p = zufall(v.ps);
+    const schritt = 100 / ggt(p, 100);           // G muss Vielfaches davon sein, damit W ganzzahlig ist
+    const lo = Math.ceil(v.min / schritt), hi = Math.floor(v.max / schritt);
+    if(hi < lo) continue;
+    const G = schritt * (lo + Math.floor(Math.random() * (hi - lo + 1)));
+    const W = G * p / 100;
+    if(W < 1) continue;
+    const a = v.t === "p" ? p : v.t === "w" ? W : G;
+    return {...v, G, W, p, a, q: v.q({G, W, p})};
+  }
+}
+
+const namen = {p:"Prozentsatz", w:"Prozentwert", g:"Grundwert"};
+const fmt = n => n.toLocaleString("de-DE", {maximumFractionDigits:2});
+let status = {};
+
+function rechenweg(x){
+  if(x.t==="p") return `<div class="f">gesucht: Prozentsatz p<br>p = W : G · 100</div>
+    p = ${fmt(x.W)} : ${fmt(x.G)} · 100<br>p = ${fmt(x.W/x.G)} · 100<br><span class="r">p = ${fmt(x.a)} %</span>`;
+  if(x.t==="w") return `<div class="f">gesucht: Prozentwert W<br>W = G · p : 100</div>
+    W = ${fmt(x.G)} · ${fmt(x.p)} : 100<br>W = ${fmt(x.G*x.p)} : 100<br><span class="r">W = ${fmt(x.a)} ${x.e}</span>`;
+  return `<div class="f">gesucht: Grundwert G<br>G = W · 100 : p</div>
+    G = ${fmt(x.W)} · 100 : ${fmt(x.p)}<br>G = ${fmt(x.W*100)} : ${fmt(x.p)}<br><span class="r">G = ${fmt(x.a)} ${x.e}</span>`;
+}
+
+function zahl(s){
+  s = s.trim().replace(/\s/g,"").replace(/[%€a-zA-ZäöüÄÖÜ]/g,"");
+  if(s.includes(",")) s = s.replace(/\./g,"").replace(",",".");
+  return s === "" ? NaN : Number(s);
+}
+
+function zaehlen(){
+  const werte = Object.values(status);
+  document.getElementById("score").textContent = `${werte.filter(Boolean).length} / ${werte.length} richtig`;
+}
+
+function aufbauen(){
+  const main = document.getElementById("karten");
+  main.innerHTML = "";
+  status = {};
+  zaehlen();
+  const filter = document.querySelector(".filter.active").dataset.f;
+  const aufgaben = vorlagen.map(erzeuge);
+
+  aufgaben.forEach((x,i)=>{
+    const nr = aufgaben.slice(0,i+1).filter(y=>y.t===x.t).length;
+    const el = document.createElement("div");
+    el.className = `card typ-${x.t}` + (filter!=="alle" && filter!==x.t ? " hidden" : "");
+    el.dataset.t = x.t;
+    el.innerHTML = `
+      <div class="inner">
+        <div class="face front">
+          <div class="tag"><span>${namen[x.t]}</span><span class="num">${nr} / 5</span></div>
+          <div class="frage">${x.q}</div>
+          <div class="eingabe"><input type="text" inputmode="decimal" placeholder="Deine Lösung" aria-label="Lösung"><span class="einheit">${x.e}</span></div>
+          <div class="hinweis"></div>
+          <button class="btn pruefen">Lösung prüfen</button>
+        </div>
+        <div class="face back">
+          <div class="tag"><span>${namen[x.t]}</span><span class="num">${nr} / 5</span></div>
+          <div class="ergebnis"></div>
+          <div class="deine"></div>
+          <div class="loesung">${rechenweg(x)}</div>
+          <button class="btn ghost nochmal">Nochmal versuchen</button>
+        </div>
+      </div>`;
+    const input = el.querySelector("input");
+    const hinweis = el.querySelector(".hinweis");
+    const pruefen = () => {
+      const v = zahl(input.value);
+      if(isNaN(v)){
+        hinweis.textContent = "Bitte gib zuerst eine Zahl ein.";
+        input.classList.remove("shake"); void input.offsetWidth; input.classList.add("shake");
+        input.focus();
+        return;
+      }
+      hinweis.textContent = "";
+      const ok = Math.abs(v - x.a) < 0.01;
+      status[i] = ok;
+      const erg = el.querySelector(".ergebnis");
+      erg.textContent = ok ? "✓ Richtig!" : "✗ Leider falsch";
+      erg.className = "ergebnis " + (ok ? "ok" : "bad");
+      el.querySelector(".deine").textContent = `Deine Antwort: ${fmt(v)} ${x.e}`;
+      el.classList.add("flipped");
+      input.blur();
+      zaehlen();
+    };
+    el.querySelector(".pruefen").onclick = pruefen;
+    input.addEventListener("keydown", e => { if(e.key==="Enter") pruefen(); });
+    el.querySelector(".nochmal").onclick = () => {
+      el.classList.remove("flipped");
+      delete status[i];
+      input.value = "";
+      zaehlen();
+      setTimeout(()=>input.focus(), 400);
+    };
+    main.appendChild(el);
+  });
+}
+
+document.querySelectorAll(".filter").forEach(b=>{
+  b.onclick = () => {
+    document.querySelectorAll(".filter").forEach(x=>x.classList.remove("active"));
+    b.classList.add("active");
+    document.querySelectorAll(".card").forEach(c=>{
+      c.classList.toggle("hidden", b.dataset.f!=="alle" && c.dataset.t!==b.dataset.f);
+    });
+  };
+});
+
+document.getElementById("neu").onclick = aufbauen;
+
+document.getElementById("reset").onclick = () => {
+  document.querySelectorAll(".card").forEach(c=>{
+    c.classList.remove("flipped");
+    c.querySelector("input").value = "";
+    c.querySelector(".hinweis").textContent = "";
+  });
+  status = {};
+  zaehlen();
+};
+
+aufbauen();
+</script>
+</body>
+</html>
