@@ -5,7 +5,7 @@ Alle Apps laufen direkt im Browser, ohne Installation oder Anmeldung, auch auf d
 
 ---
 
-## 💡 So funktionieren die Lernkarten
+## 💡 So funktionieren die LernkartenApps
 
 1. **Aufgabe lesen:** Die Karte zeigt eine Aufgabe.
 2. **Lösung eingeben:** Du tippst deine Antwort ins Eingabefeld.
